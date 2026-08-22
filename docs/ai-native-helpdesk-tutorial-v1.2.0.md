@@ -101,6 +101,30 @@ ai-native-helpdesk 采用 fail-closed 原则：缺少文件、数据或调用能
 - 启用知识库时再准备：Node.js ≥ 20。只有触发 aihd-knowledge 的 BM25 检索时才需要。
 - 主 Skill 与 6 个 aihd-* 子 Skill 安装在宿主个人 Skills 目录的同一级。
 
+### 安装
+
+两种方式，选一种即可：
+
+- **方式 A（推荐，简单）**：用 skills CLI 自动发现并安装全部 7 个 skill。
+
+  ```bash
+  npx -y skills add hou-152/ai-native-helpdesk -g --all
+  ```
+
+  想只装到一个宿主时，加 `--agent` 参数限定（如 `--agent codex`）。注意：此方式注册的目录通常只含 SKILL.md，不含运行脚本；需要运行脚本或 verify 时用方式 B。
+
+- **方式 B（完整运行包，可验证／卸载／回滚）**：
+
+  ```bash
+  npx --yes github:hou-152/ai-native-helpdesk install \
+    --target "/absolute/path/to/installed-skill" \
+    --state "/absolute/path/to/private-control/aihd-state.json"
+  ```
+
+  `--state` 是安装收据文件路径，放在安装目标之外（建议 `~/private-control/` 下），先创建好它的父目录（如 `mkdir -p ~/private-control`）。装完用下方「确认结构」核对。
+
+装好后回到你的 AI 助手，直接说问题即可开始使用。
+
 ### 确认结构
 确认主 Skill：
 ls ~/.agents/skills/ai-native-helpdesk/
