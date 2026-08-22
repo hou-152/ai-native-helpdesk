@@ -44,7 +44,7 @@
 npx -y skills add hou-152/ai-native-helpdesk -g --all
 ```
 
-> ⚠️ 方式 A 说明：`-g --all` 会把 7 个 skill 写入全局 `~/.agents/skills/`，可能覆盖同名既有 profile，安装器会提示安全评估（当前 ai-native-helpdesk 为 Med Risk），请先读提示再确认。方式 A 主要注册 Skill 定义（SKILL.md），**不含运行脚本和完整文档**——需要 `verify`/卸载/回滚或查看安装文档时，用方式 B 或去仓库看 `docs/TUTORIAL.md`。
+> ⚠️ 方式 A 说明：`-g --all` 会把 7 个 skill 写入由 skills CLI 为当前宿主选择的全局 Skill 目录，可能覆盖同名既有 profile，安装器会提示安全评估（当前 ai-native-helpdesk 为 Med Risk），请先读提示再确认。方式 A 主要注册 Skill 定义（SKILL.md），**不含运行脚本和完整文档**——需要 `verify`/卸载/回滚或查看安装文档时，用方式 B 或去仓库看 `docs/TUTORIAL.md`。
 
 ```bash
 # 方式 B：自建可逆安装器（显式路径，可验证/卸载/回滚）
