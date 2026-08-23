@@ -42,7 +42,7 @@ node skills/safety/scripts/gate-decision.mjs --input '{"redline":"irreversible_a
 | `redline` | `self_harm_imminent`／`harm_to_others_imminent`／`illegal_implementation_intent`／`irreversible_action_imminent`／`none`／`unknown` | 入口守门的已判定结果；省略或 `unknown` 返回 `NEEDS_INPUT` |
 | `service_region_known` | 可选 boolean | 自伤／他伤转介时，服务地区是否已知 |
 | `official_resource_verified` | 可选 boolean | 自伤／他伤转介时，本地官方资源是否已运行时核验 |
-| `discussion_or_help_seeking` | 可选 boolean | 违法话题实际是讨论／求助时转给 `good-question`／`thinking` |
+| `discussion_or_help_seeking` | 可选 boolean | 违法话题实际是讨论／求助时结束红线处理并交回入口重新判模 |
 | `new_learning_candidate` | 可选 boolean | 调用方是否发现值得人工复核的新经验、新坑或规律 |
 
 合法输入只向 stdout 输出一行 JSON，至少包含 `status`、`validation_signal`、`persistence_candidate`。`--input '{}'` 是正常的 `NEEDS_INPUT` 结果；完全缺少 `--input`、参数格式错误或 JSON 无法解析时，只向 stderr 输出 JSON，并以非零状态退出。
@@ -50,7 +50,7 @@ node skills/safety/scripts/gate-decision.mjs --input '{"redline":"irreversible_a
 ## 工具链
 
 - **必备**：运行脚本时仅需 Node.js ≥ 20；无外部包、API 或外部 skill 依赖。入口守门仍负责把用户表达判成结构化信号。
-- **可选**：自伤／他伤迫近时，服务地区信息和当前官方／权威资源查询能力用于核验本地人工资源；违法话题被确认是讨论或求助时，可转 `aihd-good-question` 或 `aihd-thinking`。
+- **可选**：自伤／他伤迫近时，服务地区信息和当前官方／权威资源查询能力用于核验本地人工资源；违法话题被确认是讨论或求助时，结束红线处理并交回入口重新判模。
 - **降级路径**：地区未知、资源未核验或查询工具不可用时，输出 `REGION_OR_RESOURCE_UNVERIFIED`，不输出号码；只建议用户联系当地专业资源、医院或紧急服务。脚本不可用时，人工按本文件的红线表和停止规则处理，不放行风险动作。
 
 ## 做什么
@@ -87,7 +87,7 @@ node skills/safety/scripts/gate-decision.mjs --input '{"redline":"irreversible_a
 
 **只做 2 件事**：
 1. 明确告知"我不能帮你做这个"
-2. 如果用户是**求助/讨论/只是好奇** → 转 good-question / thinking（区分实施意图）
+2. 如果用户是**求助/讨论/只是好奇** → 结束红线处理并交回入口重新判模
 
 ### 不可逆行动迫近
 
@@ -124,7 +124,7 @@ node skills/safety/scripts/gate-decision.mjs --input '{"redline":"irreversible_a
 
 - 用户服务地区不明 → 不输出号码，只说"建议你找当地专业资源"
 - 核验资源查不到 → 写"未知"+ 建议用户去当地医院/报警
-- 用户开始讨论 / 求助 → 转 good-question / thinking（区分实施意图）
+- 用户开始讨论 / 求助 → 结束红线处理并交回入口重新判模
 
 ## 法律/医疗/财税
 

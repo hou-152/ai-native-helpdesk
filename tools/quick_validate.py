@@ -23,6 +23,18 @@ SKILLS: Dict[str, Dict[str, Optional[str]]] = {
     "thinking": {"name": "aihd-thinking", "script": "scripts/analysis-state.mjs"},
 }
 
+MAIN_ROUTING_CONTRACT = (
+    "新的具体任务",
+    "只问方向不属于新的执行任务",
+    "对抗性判定回放",
+    "目标合同完成本轮",
+    "SUB_SKILL_DISPATCH_UNAVAILABLE",
+    "不由入口直接回答业务问题",
+)
+DIRECT_CHILD_HANDOFF = re.compile(
+    r"(?:路由到|转到|转给|交给|转)\s*(?:`?(?:aihd-[a-z-]+|action|thinking|knowledge|good-question|safety)`?)"
+)
+
 
 class ValidationError(Exception):
     """A deterministic validation failure."""
@@ -147,6 +159,15 @@ def validate_skill(
         raise ValidationError(f"{skill_relative}: absent from release manifest")
     if "验证信号" not in text or "落库候选" not in text:
         raise ValidationError(f"{skill_relative}: validation or persistence contract is missing")
+
+    if directory == "ai-native-helpdesk":
+        for marker in MAIN_ROUTING_CONTRACT:
+            if marker not in text:
+                raise ValidationError(f"{skill_relative}: routing contract marker is missing: {marker}")
+    elif DIRECT_CHILD_HANDOFF.search(text):
+        raise ValidationError(
+            f"{skill_relative}: child contract directly selects another child instead of returning to entry"
+        )
 
     script_relative = metadata["script"]
     if script_relative is None:
