@@ -1,8 +1,10 @@
 # ai-native-helpdesk
 
-> 面向 AI／Agent／OpenClaw 社区的薄入口 Helpdesk Skill：先守门、判模、按需加载合同，knowledge 路由调用宿主显式授权的私域知识库，定位原始对话后回答当下问题。
+> 面向 AI／Agent／OpenClaw 社区的薄入口 Helpdesk Skill：主导航先守门、判模，只推荐 1 个下一站并停止；用户确认后，叶子 Skill 在新一轮独立处理。
 
 **当前版本：`v1.2.0`（已发布，2026-08-22 GitHub Release：[v1.2.0](https://github.com/hou-152/ai-native-helpdesk/releases/tag/v1.2.0)）**
+
+> 当前分支包含 Issue #30 的未发布候选合同；本地或 PR 通过不等于已进入 `v1.2.0` Release。
 
 本版本是一个减法实现：不再随包分发"标准答案"。旧 8 卡公开面（PublicCard、公共 index、卡片 loader）已全部撤销，`v0.9.0` tag 与 GitHub Release 已删除；Git 历史未重写，旧提交仍可追溯。
 
@@ -12,7 +14,7 @@
 
 | 仓库 | 角色 | 内容 |
 |------|------|------|
-| **[ai-native-helpdesk](https://github.com/hou-152/ai-native-helpdesk)**（本仓库） | 入口 / 路由 / 合同 | 守门、判模、按需加载合同；knowledge 路由调用 `$dbs-knowledge` 定位私域原始对话 |
+| **[ai-native-helpdesk](https://github.com/hou-152/ai-native-helpdesk)**（本仓库） | 入口 / 导航 / 独立合同 | 主导航守门、判模并推荐下一站；叶子 Skill 独立处理，knowledge 合同可调用 `$dbs-knowledge` 定位私域原始对话 |
 | **[ai-native-knowledge-base](https://github.com/hou-152/ai-native-knowledge-base)** | 公开数据面 | 脱敏聊天语料（6,032 条）、候选池（2,153 条对话摘录）、管道脚本、知识原子化方法文档 |
 
 `ai-native-knowledge-base` 是本项目公开的数据参考面：发送者 ID 已脱敏，可供群成员检索历史对话、查看知识原子化方法与管道。helpdesk 的 knowledge 路由在私域侧使用 `$dbs-knowledge` 定位原始对话；公开数据面提供可分享、可审计的脱敏版本。
@@ -23,15 +25,15 @@
 
 AI／Agent／OpenClaw 社区的成员经常问相似的问题：某个工具怎么配、某个坑怎么过、某个规则为什么没生效。传统做法是攒一个"标准答案库"，但标准答案会过期、会脱离上下文、会掩盖真实来源。
 
-本项目换了一种做法：**不存答案，只做守门和路由**。当用户要查具体事实或历史经验时，它调用宿主已授权的私域知识库（`$dbs-knowledge`），定位到原始对话后回读原文和必要上下文，再回答。
+本项目换了一种做法：**不存答案，导航和处理分轮所有权**。主导航只选择下一站并停止；用户确认后，唯一的叶子 Skill 在新一轮独立处理。当 knowledge Skill 要查具体事实或历史经验时，它可调用宿主已授权的私域知识库（`$dbs-knowledge`），定位到原始对话后回读原文和必要上下文，再回答。
 
-它只做 5 件事：
+运行合同只做 5 件事：
 
 1. **守门**：先处理安全、隐私、不可逆和动态事实风险。
-2. **判模**：每轮选择 1 个主路由。
-3. **按需加载对应 contract**：合同文件决定该轮怎么回答。
-4. **knowledge 路由**：调用宿主可发现的 `$dbs-knowledge`，从用户显式授权的私域知识库定位原始对话。
-5. **回答 + 1 个最小下一步**：证据不足时保留 `HOLD`／`UNKNOWN`，不编造。
+2. **判模**：主导航每轮只选择 1 个主路由。
+3. **推荐并停止**：主导航只推荐 1 个叶子 Skill，不读取或执行它。
+4. **独立处理**：用户确认或直接调用后，叶子 Skill 才在新一轮加载自己的合同并完成闭环。
+5. **验证与停点**：叶子 Skill 输出当前合同内的结论和验证信号；证据不足时保留 `HOLD`／`UNKNOWN`，不编造。
 
 ## 运行结构
 
@@ -39,13 +41,14 @@ AI／Agent／OpenClaw 社区的成员经常问相似的问题：某个工具怎�
 用户问题
 → 安全／隐私／不可逆／动态事实守门
 → 选择 1 个主路由
-→ 按需加载 1 个 contract
-→ knowledge：调用 $dbs-knowledge
-→ 先读 SOURCE_OF_TRUTH.md
-→ 按知识库导航定位派生文件
-→ 回读导航指定的原始文件＋必要上下文
-→ 回答＋1 个最小下一步
+→ 主导航推荐 1 个叶子 Skill 并停止
+→ 用户确认推荐或直接调用该 Skill
+→ 新一轮只加载该 Skill 的 contract
+→ 该 Skill 独立处理、输出验证信号并停止
+→ 用户不知道下一步时，另行调用主导航
 ```
+
+推进到下一步，不等于在同一回合执行下一步。叶子 Skill 可以给“当前合同内的验证动作”；跨 Skill 的“下一站”只能由主导航推荐。
 
 ## 这不是什么
 
@@ -193,17 +196,18 @@ npx --yes github:hou-152/ai-native-helpdesk install-deps
 
 首次使用会输出一段欢迎语：说明可以交付什么、系统怎样工作、会得到什么结果，然后让你直接描述问题。
 
-**④ 描述问题 → 守门 → 判模 → 路由到对应子 skill → 回答 + 最小下一步**
+**④ 描述问题 → 主导航推荐 1 个子 skill 并停止 → 用户确认 → 子 skill 在新一轮独立处理**
 
 ```text
 你的问题
 → 守门（安全 > 隐私 > 不可逆 > 动态事实 > 个人信息）
 → 判模（5 个主路由选 1 个）
-→ 路由到对应子 skill（aihd-good-question / aihd-thinking / aihd-action / aihd-knowledge / aihd-safety）
-→ 回答 + 1 个最小下一步
+→ 只推荐对应子 skill 并停止
+→ 用户确认或直接调用
+→ 新一轮由该子 skill 独立回答、验证并停止
 ```
 
-主 skill 是导航中心，只负责守门、判模和路由；6 个子 skill 负责具体处理（对齐 dbs 的 `/dbs` → `/dbs-xxx` 模式）。你只需要记一件事：有 AI/Agent/OpenClaw 相关问题直接问。
+主 skill 是导航中心，只负责守门、判模和推荐；5 个可路由子 skill 负责具体处理，`aihd-safety` 是守门参考。与 DBS 的入口／叶子结构相似，但本合同更严格：主导航不在同一回合执行叶子 Skill。你只需要记一件事：不知道下一步时调用主导航。
 
 找不到答案时：`MISS`（知识源没有可复核候选）/ `SOURCE_UNAVAILABLE`（依赖或权限缺失）/ `HOLD`（证据门未通过），**绝不编造**。
 
@@ -219,7 +223,7 @@ npx --yes github:hou-152/ai-native-helpdesk install-deps
 |---|---|
 | `HIT` | 派生文件定位后，已按同一来源标识回读原始消息与必要上下文 |
 | `MISS` | 当前知识源没有可复核候选 |
-| `SOURCE_UNAVAILABLE` | Skill、路径、权限或导航不可用 |
+| `SOURCE_UNAVAILABLE` | knowledge 的知识源、外部检索 Skill、路径、权限或导航不可用 |
 | `HOLD` | hash、原始记录、附件、线程或冲突门未通过 |
 | `VERIFY` | 动态或高风险事实需要当前权威来源核验 |
 | `ESCALATE` | 需要专业资格或更高权限 |

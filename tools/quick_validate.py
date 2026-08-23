@@ -27,9 +27,35 @@ MAIN_ROUTING_CONTRACT = (
     "新的具体任务",
     "只问方向不属于新的执行任务",
     "对抗性判定回放",
-    "目标合同完成本轮",
-    "SUB_SKILL_DISPATCH_UNAVAILABLE",
+    "Step 3：推荐并停止",
+    "本轮不得读取、调用或执行目标子 skill",
+    "推荐成功不等于目标子 skill 已执行",
+    "用户另行调用 `ai-native-helpdesk` 主导航",
+    "推进到下一步，不等于在同一回合执行下一步",
+    "不得使用 knowledge 专属的 `SOURCE_UNAVAILABLE`",
     "不由入口直接回答业务问题",
+)
+FORBIDDEN_MAIN_ROUTING = (
+    "目标合同完成本轮",
+    "SUB_SKILL_MISSING",
+    "SUB_SKILL_DISPATCH_UNAVAILABLE",
+    "随后必须在**同一会话**中完整读取",
+)
+ROUTABLE_LEAVES = {"action", "diagnosis", "good-question", "knowledge", "thinking"}
+LEAF_OWNER_CONTRACT = (
+    "## 跨 Skill 边界",
+    "本 Skill 不读取、调用或执行另一个子 skill",
+    "用户不知道下一步时，可在下一轮另行调用 `ai-native-helpdesk` 主导航",
+    "主导航的推荐不等于执行",
+)
+FORBIDDEN_LEAF_AUTO_HANDOFF = (
+    "交回入口",
+    "入口重新判模",
+    "入口重判",
+)
+FORBIDDEN_GOOD_QUESTION_ANSWERING = (
+    "默认不追问、直接回答",
+    "| 缺失信息不会改变处理路径 | 不追问，直接回答 |",
 )
 DIRECT_CHILD_HANDOFF = re.compile(
     r"(?:路由到|转到|转给|交给|转)\s*(?:`?(?:aihd-[a-z-]+|action|thinking|knowledge|good-question|safety)`?)"
@@ -164,10 +190,31 @@ def validate_skill(
         for marker in MAIN_ROUTING_CONTRACT:
             if marker not in text:
                 raise ValidationError(f"{skill_relative}: routing contract marker is missing: {marker}")
-    elif DIRECT_CHILD_HANDOFF.search(text):
-        raise ValidationError(
-            f"{skill_relative}: child contract directly selects another child instead of returning to entry"
-        )
+        for marker in FORBIDDEN_MAIN_ROUTING:
+            if marker in text:
+                raise ValidationError(f"{skill_relative}: obsolete same-turn routing marker remains: {marker}")
+    else:
+        if DIRECT_CHILD_HANDOFF.search(text):
+            raise ValidationError(
+                f"{skill_relative}: child contract directly selects another child instead of ending its turn"
+            )
+        if directory in ROUTABLE_LEAVES:
+            for marker in LEAF_OWNER_CONTRACT:
+                if marker not in text:
+                    raise ValidationError(
+                        f"{skill_relative}: single-owner contract marker is missing: {marker}"
+                    )
+            for marker in FORBIDDEN_LEAF_AUTO_HANDOFF:
+                if marker in text:
+                    raise ValidationError(
+                        f"{skill_relative}: obsolete automatic handoff marker remains: {marker}"
+                    )
+            if directory == "good-question":
+                for marker in FORBIDDEN_GOOD_QUESTION_ANSWERING:
+                    if marker in text:
+                        raise ValidationError(
+                            f"{skill_relative}: clarification contract still claims answer ownership: {marker}"
+                        )
 
     script_relative = metadata["script"]
     if script_relative is None:
