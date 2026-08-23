@@ -1,5 +1,14 @@
 # PROGRESS
 
+## 2026-08-23：Issue #30 单 Skill 单回合所有权候选
+
+- 证据边界：原始 bad case 未绑定可复核的源记录，因此原始运行根因保持 `UNKNOWN`。使用公开 Issue 语义构造等价场景，在隔离 fresh session 对当前全局安装版复现到同一回合依次读取 `aihd-diagnosis` 与 `aihd-action`，说明串联行为可观察，但不冒充原始聊天回放。
+- 合同修复：主导航只守门、判模、推荐 1 个下一子 Skill 并停止；用户下一轮直接调用，或由宿主把确认绑定到该唯一 Skill 后，叶子 Skill 才独立处理。5 个可路由叶子 Skill 完成自身合同后结束，不自动调用主导航或另一个叶子 Skill。
+- 状态边界：推进到下一步不等于同一回合执行下一步；子 Skill 缺失只自然语言说明模块暂不可用，不复用 knowledge 专属的 `SOURCE_UNAVAILABLE`。
+- 回归门：`quick_validate.py` 同时要求主导航所有权标记、叶子独立停点，并拒绝旧的同轮 dispatch 与自动交回入口措辞。
+- 候选回放：fresh session 只读取本地候选主导航，推荐唯一下一站 `aihd-diagnosis` 后停止，未读取任何叶子 Skill。
+- 验证：`quick_validate = 7／7 PASS`、`security_scan = 6／6 PASS`、`node --test = 21／21 PASS`。这些结果证明合同与仓内门禁，不证明已发布、远端 PR 已更新或产品效果。
+
 ## 2026-08-22：支持 skills CLI 默认发现全部 7 个 skill
 
 - T1 结论：`skills@1.5.23` 遇到有效的仓库根 `SKILL.md` 时，默认立即停止发现；只有 `--full-depth` 才继续扫描 `skills/`。源码见 [skills.ts](https://github.com/vercel-labs/skills/blob/435076e78988e1e6ec40d00b0b1d76bdbbc5419a/src/skills.ts#L230-L304)。因此没有通用 `SKILLS.md` 清单可替代目录迁移。
